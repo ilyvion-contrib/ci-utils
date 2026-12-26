@@ -41,6 +41,10 @@ inputs:
         description: Set to "true" to build without importing or exporting a layer cache (optional). Mutually exclusive with `builder` and `s3_cache_bucket`.
         required: false
         default: "false"
+    skip_cache_export:
+        description: Set to "true" to use the GHA layer cache without saving the new layers to it (optional), for a build that must finish soon. Mutually exclusive with `builder` and `s3_cache_bucket`.
+        required: false
+        default: "false"
 
 runs:
     using: "composite"
@@ -57,6 +61,13 @@ runs:
           shell: bash
           run: |
               echo "::error::Input 'disable_cache' cannot be combined with 'builder' or 's3_cache_bucket'."
+              exit 1
+
+        - name: Validate skip_cache_export input
+          if: ${{ inputs.skip_cache_export == 'true' && (inputs.builder != '' || inputs.s3_cache_bucket != '') }}
+          shell: bash
+          run: |
+              echo "::error::Input 'skip_cache_export' cannot be combined with 'builder' or 's3_cache_bucket'."
               exit 1
 
         - name: Start spot interruption watcher
@@ -106,7 +117,7 @@ runs:
                   CACHE_BUST=${{ github.run_id }}
               context: ${{ inputs.context }}
               cache-from: type=gha
-              cache-to: type=gha,mode=max,compression=zstd,compression-level=3
+              cache-to: ${{ inputs.skip_cache_export != 'true' && 'type=gha,mode=max,compression=zstd,compression-level=3' || '' }}
               tags: ${{ inputs.image }}:${{ inputs.tag }}
               load: true
 
